@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import shlex
+import socket
 import sys
 from pathlib import Path
 
@@ -23,6 +24,16 @@ from sphinx_autobuild.filter import IgnoreFilter
 from sphinx_autobuild.middleware import JavascriptInjectorMiddleware
 from sphinx_autobuild.server import RebuildServer
 from sphinx_autobuild.utils import find_free_port, open_browser, show_message
+
+
+def _check_port_available(host, port):
+    """Return True if the port is available for binding on the given host."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind((host, port))
+            return True
+    except OSError:
+        return False
 
 
 def main(argv=()):
@@ -45,7 +56,16 @@ def main(argv=()):
         serve_dir.mkdir(parents=True, exist_ok=True)
 
     host_name = args.host
-    port_num = args.port or find_free_port()
+    if args.port:
+        port_num = args.port
+        if not _check_port_available(host_name, port_num):
+            fallback_port = find_free_port()
+            show_message(
+                f"Port {port_num} is in use, using port {fallback_port} instead"
+            )
+            port_num = fallback_port
+    else:
+        port_num = find_free_port()
     url_host = f"{host_name}:{port_num}"
 
     pre_build_commands = list(map(shlex.split, args.pre_build))
