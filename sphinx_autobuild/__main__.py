@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import shlex
+import socket
 import sys
 from pathlib import Path
 
@@ -92,6 +93,21 @@ def main(argv=()):
     show_message("Waiting to detect changes...")
     try:
         uvicorn.run(app, host=host_name, port=port_num, log_level="warning")
+    except OSError:
+        # The requested port is already in use -- fall back to a free port.
+        old_port = port_num
+        port_num = find_free_port()
+        url_host = f"{host_name}:{port_num}"
+        show_message(
+            f"Port {old_port} is already in use; using port {port_num} instead"
+        )
+        # Recreate the app so that middleware (e.g. WebSocket URLs) reflects
+        # the new port.
+        app = _create_app(watch_dirs, ignore_handler, builder, serve_dir, url_host)
+        try:
+            uvicorn.run(app, host=host_name, port=port_num, log_level="warning")
+        except KeyboardInterrupt:
+            pass
     except KeyboardInterrupt:
         show_message("Server ceasing operations. Cheerio!")
 
