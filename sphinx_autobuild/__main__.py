@@ -136,6 +136,11 @@ def _parse_args(argv):
     # Copy the make-mode builder, if present
     args.make_mode_builder = sphinx_args.use_make_mode or ""
 
+    # Resolve --watch paths to absolute Paths, consistent with sourcedir/outdir
+    args.additional_watched_dirs = [
+        Path(d).resolve() for d in args.additional_watched_dirs
+    ]
+
     return args, build_args
 
 
