@@ -57,7 +57,9 @@ def main(argv=()):
         post_build_commands=post_build_commands,
     )
 
-    watch_dirs = [src_dir] + args.additional_watched_dirs
+    watch_dirs = [src_dir] + [
+        Path(d) for d in args.additional_watched_dirs
+    ]
     ignore_dirs = [
         ".git",
         ".hg",
@@ -135,6 +137,14 @@ def _parse_args(argv):
 
     # Copy the make-mode builder, if present
     args.make_mode_builder = sphinx_args.use_make_mode or ""
+
+    # Resolve --watch paths to absolute Path objects, consistent with sourcedir.
+    # Relative paths are resolved against the current working directory (same
+    # as Path.resolve() default), without strict=True so that directories not
+    # yet created do not cause a failure here.
+    args.additional_watched_dirs = [
+        Path(d).resolve() for d in args.additional_watched_dirs
+    ]
 
     return args, build_args
 
