@@ -67,8 +67,14 @@ class Builder:
         try:
             for command in commands:
                 show_message(log_context)
-                show_command(command)
-                subprocess.run(command, check=True)
+                if isinstance(command, str):
+                    # Command contains shell operators; run via the shell so
+                    # that &&, ||, ;, |, >, < etc. are interpreted correctly.
+                    show_message(f"> {command}")
+                    subprocess.run(command, shell=True, check=True)
+                else:
+                    show_command(command)
+                    subprocess.run(command, check=True)
         except subprocess.CalledProcessError as e:
             print(
                 f"{log_context.title()} command exited with exit code: {e.returncode}"

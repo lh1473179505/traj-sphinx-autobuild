@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import shlex
 import sys
 from pathlib import Path
@@ -23,6 +24,22 @@ from sphinx_autobuild.filter import IgnoreFilter
 from sphinx_autobuild.middleware import JavascriptInjectorMiddleware
 from sphinx_autobuild.server import RebuildServer
 from sphinx_autobuild.utils import find_free_port, open_browser, show_message
+
+# Shell meta-characters that require shell=True for correct interpretation.
+# Matches: &&, ||, ;, |, <, >, and & (single).
+_SHELL_OPERATORS_RE = re.compile(r"&&|\|\||[;|<>&]")
+
+
+def _parse_command(command: str) -> str | list[str]:
+    """Return *command* as a raw string if it contains shell operators, else as a token list.
+
+    When the returned value is a string, the caller must execute it with
+    ``subprocess.run(..., shell=True)``.  When it is a list, the caller must
+    use ``subprocess.run(..., shell=False)`` (the default).
+    """
+    if _SHELL_OPERATORS_RE.search(command):
+        return command
+    return shlex.split(command)
 
 
 def main(argv=()):
@@ -48,8 +65,8 @@ def main(argv=()):
     port_num = args.port or find_free_port()
     url_host = f"{host_name}:{port_num}"
 
-    pre_build_commands = list(map(shlex.split, args.pre_build))
-    post_build_commands = list(map(shlex.split, args.post_build))
+    pre_build_commands = [_parse_command(c) for c in args.pre_build]
+    post_build_commands = [_parse_command(c) for c in args.post_build]
     builder = Builder(
         build_args,
         url_host=url_host,
