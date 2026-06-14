@@ -33,7 +33,10 @@ class JavascriptInjectorMiddleware:
             nonlocal add_script
             if message["type"] == "http.response.start":
                 headers = MutableHeaders(scope=message)
-                if headers.get("Content-Type", "").startswith("text/html"):
+                if (
+                    headers.get("Content-Type", "").startswith("text/html")
+                    and "Content-Encoding" not in headers
+                ):
                     add_script = True
                     if "Content-Length" in headers:
                         length = int(headers["Content-Length"]) + len(self.script)
