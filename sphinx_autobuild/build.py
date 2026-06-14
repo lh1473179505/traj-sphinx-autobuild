@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import shlex
 import subprocess
 import sys
 import traceback
@@ -67,8 +68,12 @@ class Builder:
         try:
             for command in commands:
                 show_message(log_context)
-                show_command(command)
-                subprocess.run(command, check=True)
+                if isinstance(command, str):
+                    show_command(shlex.split(command))
+                    subprocess.run(command, check=True, shell=True)
+                else:
+                    show_command(command)
+                    subprocess.run(command, check=True)
         except subprocess.CalledProcessError as e:
             print(
                 f"{log_context.title()} command exited with exit code: {e.returncode}"

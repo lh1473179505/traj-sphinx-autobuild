@@ -25,6 +25,22 @@ from sphinx_autobuild.server import RebuildServer
 from sphinx_autobuild.utils import find_free_port, open_browser, show_message
 
 
+_SHELL_OPERATORS = frozenset(("&&", "||", ";", "|", ">", "<", ">>", "<<"))
+
+
+def _prepare_command(raw_cmd):
+    """Prepare a shell command for execution.
+
+    If the command contains shell operators (&&, ||, ;, |, >, <, etc.),
+    return the raw string so it can be executed with ``shell=True``.
+    Otherwise, return a split list for ``shell=False`` execution.
+    """
+    tokens = shlex.split(raw_cmd)
+    if any(token in _SHELL_OPERATORS for token in tokens):
+        return raw_cmd
+    return tokens
+
+
 def main(argv=()):
     """Actual application logic."""
     colorama.just_fix_windows_console()
@@ -48,8 +64,8 @@ def main(argv=()):
     port_num = args.port or find_free_port()
     url_host = f"{host_name}:{port_num}"
 
-    pre_build_commands = list(map(shlex.split, args.pre_build))
-    post_build_commands = list(map(shlex.split, args.post_build))
+    pre_build_commands = [_prepare_command(cmd) for cmd in args.pre_build]
+    post_build_commands = [_prepare_command(cmd) for cmd in args.post_build]
     builder = Builder(
         build_args,
         url_host=url_host,

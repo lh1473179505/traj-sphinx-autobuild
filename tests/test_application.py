@@ -34,3 +34,26 @@ def test_application(tmp_path):
     response = client.get("/")
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-cache"
+
+
+def test_pre_build_shell_chain_executes(tmp_path):
+    """Pre-build commands with shell operators (&&) execute via shell."""
+    marker = tmp_path / "shell_chain_marker.txt"
+
+    # A command using the && shell operator — kept as a raw string
+    # (not a shlex.split list) to trigger shell=True in _run_commands.
+    cmd = f'echo step1 > "{marker}" && echo step2 >> "{marker}"'
+
+    builder = Builder(
+        ["dummy_src", "dummy_out"],
+        url_host="127.0.0.1:7777",
+        pre_build_commands=[cmd],
+        post_build_commands=[],
+    )
+
+    result = builder._run_commands(builder.pre_build_commands, "pre-build")
+    assert result == 0
+    assert marker.exists()
+    content = marker.read_text()
+    assert "step1" in content
+    assert "step2" in content
