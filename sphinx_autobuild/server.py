@@ -30,12 +30,14 @@ class RebuildServer:
         self.change_callback = change_callback
         self.flag = asyncio.Event()
         self.should_exit = asyncio.Event()
+        self._pool = ProcessPoolExecutor()
 
     @asynccontextmanager
     async def lifespan(self, _app) -> AbstractAsyncContextManager[None]:
         task = asyncio.create_task(self.main())
         yield
         self.should_exit.set()
+        self._pool.shutdown(wait=True)
         await task
         return
 
@@ -54,9 +56,8 @@ class RebuildServer:
             watch_filter=lambda _, path: not self.ignore(path),
         ):
             changed_paths = [Path(path).resolve() for (_, path) in changes]
-            with ProcessPoolExecutor() as pool:
-                fut = pool.submit(self.change_callback, changed_paths=changed_paths)
-                await asyncio.wrap_future(fut)
+            fut = self._pool.submit(self.change_callback, changed_paths=changed_paths)
+            await asyncio.wrap_future(fut)
             self.flag.set()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
